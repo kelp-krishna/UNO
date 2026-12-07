@@ -1,0 +1,14 @@
+.join-form {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.room-code-input {
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  text-transform: uppercase;
+  width: 220px;
+  font-size: var(--font-size-base);
+}

@@ -1,0 +1,47 @@
+<header class="top-nav">
+  <strong>UNO Multiplayer</strong>
+  <nav class="nav-links" aria-label="Main navigation">
+    <span
+      >Signed in as <strong>{{ authService.currentUser()?.username }}</strong></span
+    >
+    <a routerLink="/history">History</a>
+    <a routerLink="/stats">Stats</a>
+    <button type="button" (click)="logout()">Logout</button>
+  </nav>
+</header>
+
+<main class="page-container">
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert" aria-live="polite">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" (click)="errorMessage.set(null)">Dismiss</button>
+    </div>
+  }
+
+  <section class="card-box">
+    <h3>Create a Room</h3>
+    <p>Start a new UNO lobby and share the 6-character room code with friends.</p>
+    <button type="button" class="btn-primary" [disabled]="creating()" (click)="createRoom()">
+      {{ creating() ? 'Creating...' : 'Create Room' }}
+    </button>
+  </section>
+
+  <section class="card-box">
+    <h3>Join a Room</h3>
+    <form class="join-form" [formGroup]="joinForm" (ngSubmit)="joinRoom()">
+      <label class="sr-only" for="room-code-input">6-character room code</label>
+      <input
+        id="room-code-input"
+        type="text"
+        class="room-code-input"
+        formControlName="roomCode"
+        placeholder="Enter 6-char room code"
+        maxlength="6"
+        aria-label="Room code"
+      />
+      <button type="submit" class="btn-success" [disabled]="joining() || joinForm.invalid">
+        {{ joining() ? 'Joining...' : 'Join Room' }}
+      </button>
+    </form>
+  </section>
+</main>

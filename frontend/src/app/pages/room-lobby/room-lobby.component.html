@@ -1,0 +1,100 @@
+<header class="top-nav">
+  <strong>UNO Lobby</strong>
+  <nav class="nav-links" aria-label="Lobby actions">
+    <span
+      >Signed in as <strong>{{ authService.currentUser()?.username }}</strong></span
+    >
+    <button type="button" class="btn-danger" (click)="leaveRoom()">Leave Room</button>
+  </nav>
+</header>
+
+<main class="page-container">
+  @if (joinError()) {
+    <div class="error-banner" role="alert" aria-live="polite">
+      <span>{{ joinError() }}</span>
+      <button type="button" (click)="goHome()">Back to Home</button>
+    </div>
+  }
+
+  @if (socketService.lastError()) {
+    <div class="error-banner" role="alert" aria-live="polite">
+      <span>{{ socketService.lastError() }}</span>
+      <button type="button" (click)="socketService.clearError()">Dismiss</button>
+    </div>
+  }
+
+  @if (lobby(); as state) {
+    <section class="card-box">
+      <div class="lobby-header">
+        <div>
+          <h2 class="lobby-title">Room Code: {{ state.roomCode }}</h2>
+          <p class="lobby-subtitle">
+            Share this code with up to 10 players. Need at least 2 players to start.
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="copyCode(state.roomCode)"
+          [attr.aria-label]="'Copy room code ' + state.roomCode"
+        >
+          {{ copied() ? 'Copied' : 'Copy Code' }}
+        </button>
+      </div>
+    </section>
+
+    <section class="card-box">
+      <h3 class="players-heading">Players ({{ state.players.length }}/10)</h3>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Username</th>
+            <th scope="col">Role</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (player of state.players; track player.userId) {
+            <tr>
+              <td>
+                {{ player.username }}
+                @if (player.userId === myUserId()) {
+                  <span>(You)</span>
+                }
+              </td>
+              <td>
+                @if (player.isHost) {
+                  <span class="tag tag-host">Host</span>
+                } @else {
+                  <span>Player</span>
+                }
+              </td>
+              <td>
+                @if (!player.connected) {
+                  <span class="tag tag-offline">Offline</span>
+                } @else if (player.isHost || player.ready) {
+                  <span class="tag tag-ready">Ready</span>
+                } @else {
+                  <span class="tag">Not Ready</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <div class="lobby-actions">
+        @if (isHost()) {
+          <button type="button" class="btn-primary" [disabled]="!canStart()" (click)="startGame()">
+            Start Game
+          </button>
+        } @else {
+          <button type="button" class="btn-success" (click)="toggleReady()">
+            {{ myReady() ? 'Set Not Ready' : 'Ready' }}
+          </button>
+        }
+      </div>
+    </section>
+  } @else if (!joinError()) {
+    <div class="card-box" aria-live="polite">Connecting to lobby...</div>
+  }
+</main>

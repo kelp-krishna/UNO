@@ -1,0 +1,100 @@
+<header class="top-nav">
+  <strong>Game History</strong>
+  <nav class="nav-links" aria-label="History navigation">
+    <a routerLink="/home">Home</a>
+    <a routerLink="/stats">Stats</a>
+    <button type="button" (click)="logout()">Logout</button>
+  </nav>
+</header>
+
+<main class="page-container">
+  <section class="card-box">
+    <div class="history-header">
+      <h2 class="history-title">Match History</h2>
+      <div class="page-size-control">
+        <label for="page-size-select">Rows per page</label>
+        <select
+          id="page-size-select"
+          [value]="limit()"
+          (change)="onPageSizeChange($event)"
+          aria-label="Matches per page"
+        >
+          @for (size of pageSizeOptions; track size) {
+            <option [value]="size" [selected]="size === limit()">{{ size }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <p aria-live="polite">Loading history...</p>
+    } @else if (error()) {
+      <p class="error-text" role="alert">{{ error() }}</p>
+    } @else if (history().length === 0) {
+      <p>No completed matches yet.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Room</th>
+              <th scope="col">My Result</th>
+              <th scope="col">Status</th>
+              <th scope="col">Winner</th>
+              <th scope="col">My Cards Left</th>
+              <th scope="col">Duration</th>
+              <th scope="col">Players</th>
+              <th scope="col">Finished</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of history(); track item.gameId) {
+              <tr>
+                <td>{{ item.roomCode }}</td>
+                <td>
+                  <span class="tag" [class.tag-ready]="item.myResult === 'won'">
+                    {{ item.myResult.toUpperCase() }}
+                  </span>
+                </td>
+                <td>{{ item.status }}</td>
+                <td>{{ item.winnerUsername || 'None' }}</td>
+                <td>{{ item.myCardsRemaining }}</td>
+                <td>{{ item.durationSeconds }}s</td>
+                <td>
+                  @for (player of item.players; track player.userId; let last = $last) {
+                    {{ player.username }} ({{ player.cardsRemaining }}){{ last ? '' : ', ' }}
+                  }
+                </td>
+                <td>{{ item.finishedAt | date: 'short' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <nav class="pagination-bar" aria-label="History pagination">
+        <span class="pagination-summary">
+          Page {{ page() }} of {{ totalPages() }} ({{ total() }} total)
+        </span>
+        <div class="pagination-buttons">
+          <button
+            type="button"
+            [disabled]="page() <= 1"
+            (click)="goToPage(page() - 1)"
+            aria-label="Previous page"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            [disabled]="page() >= totalPages()"
+            (click)="goToPage(page() + 1)"
+            aria-label="Next page"
+          >
+            Next
+          </button>
+        </div>
+      </nav>
+    }
+  </section>
+</main>

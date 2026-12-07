@@ -1,0 +1,269 @@
+<header class="top-nav">
+  <strong>UNO · Room {{ roomCode }}</strong>
+  <nav class="nav-links" aria-label="Game actions">
+    <span
+      >Signed in as <strong>{{ authService.currentUser()?.username }}</strong></span
+    >
+    <button type="button" (click)="logout()">Logout</button>
+    <button type="button" class="btn-danger" (click)="leaveRoom()">Leave Room</button>
+  </nav>
+</header>
+
+<main class="game-page">
+  @if (joinError()) {
+    <div class="error-banner" role="alert" aria-live="polite">
+      <span>{{ joinError() }}</span>
+      <button type="button" (click)="goHome()">Back to Home</button>
+    </div>
+  }
+
+  @if (socketService.lastError()) {
+    <div class="error-banner" role="alert" aria-live="polite">
+      <span>{{ socketService.lastError() }}</span>
+      <button type="button" (click)="socketService.clearError()">Dismiss</button>
+    </div>
+  }
+
+  @if (gameState(); as gs) {
+    <div class="felt-table">
+      <section class="opponents-row" aria-label="Opponents">
+        @for (opp of opponents(); track opp.userId) {
+          <div
+            class="opponent-badge"
+            [class.active-turn]="gs.status === 'active' && gs.currentTurnUserId === opp.userId"
+            [class.offline]="!opp.connected"
+            [class.hit-shake]="hitTargetUserId() === opp.userId"
+          >
+            @if (hitTargetUserId() === opp.userId && hitBadgeText(); as badge) {
+              <span class="hit-pill">{{ badge }}</span>
+            }
+
+            <div class="opp-header">
+              <span class="opp-avatar" aria-hidden="true">{{
+                (opp.username.charAt(0) || 'P').toUpperCase()
+              }}</span>
+              <span class="opp-name">{{ opp.username }}</span>
+            </div>
+
+            <div class="opp-meta">
+              <span
+                class="opp-cards"
+                [class.last-card]="gs.status === 'active' && opp.cardCount === 1"
+              >
+                {{ opp.cardCount }} {{ opp.cardCount === 1 ? 'card' : 'cards' }}
+              </span>
+              @if (!opp.connected) {
+                <span class="tag tag-offline">Offline</span>
+              }
+            </div>
+
+            <div class="opp-footer">
+              @if (isOpponentVulnerable(opp.userId)) {
+                <button
+                  type="button"
+                  class="btn-danger catch-inline-btn"
+                  (click)="catchUno(opp.userId)"
+                  [attr.aria-label]="'Catch ' + opp.username + ' without UNO'"
+                >
+                  Catch UNO!
+                </button>
+              } @else if (gs.status === 'active' && gs.currentTurnUserId === opp.userId) {
+                <span class="turn-pill">Turn</span>
+              }
+            </div>
+          </div>
+        }
+      </section>
+
+      <section class="center-area" aria-label="Play table">
+        <div class="callout-slot" aria-live="polite">
+          @if (actionBanner(); as banner) {
+            @for (bKey of [banner.seq]; track bKey) {
+              <div class="action-callout tone-{{ banner.tone }}">
+                {{ banner.text }}
+              </div>
+            }
+          }
+        </div>
+
+        <div class="piles-and-info">
+          <div class="pile-box">
+            <button
+              type="button"
+              class="draw-pile-btn"
+              [class.can-draw]="isMyTurn() && !canPassTurn()"
+              [class.dealing-deck]="dealingCards()"
+              [disabled]="!isMyTurn() || canPassTurn()"
+              (click)="drawCard()"
+              [attr.aria-label]="'Draw card (' + gs.drawPileCount + ' remaining)'"
+            >
+              <span class="deck-emblem">UNO</span>
+              <span class="pile-title">DRAW</span>
+              <span class="pile-count">{{ gs.drawPileCount }} left</span>
+            </button>
+          </div>
+
+          <div class="pile-box">
+            @if (gs.topDiscard; as top) {
+              @for (dKey of [discardAnimKey()]; track dKey) {
+                <div
+                  class="uno-card card-{{ top.color }} discard-ring-{{
+                    gs.activeColor
+                  }} discard-pop"
+                  [attr.aria-label]="
+                    'Top discard card: ' + top.color + ' ' + formatCardValue(top.value)
+                  "
+                >
+                  <span class="card-value">{{ formatCardValue(top.value) }}</span>
+                </div>
+              }
+            }
+          </div>
+
+          <div class="table-info">
+            <div class="info-row">
+              <span>Active Color</span>
+              <span class="color-badge badge-{{ gs.activeColor }}">{{ gs.activeColor }}</span>
+            </div>
+            <div class="info-row">
+              <span>Direction</span>
+              <strong>{{ gs.direction === 1 ? '↻ Clockwise' : '↺ Counter-Clockwise' }}</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      @if (gs.status === 'finished' && gs.result; as res) {
+        <section class="game-over-panel" aria-live="polite">
+          <h2>Game Over</h2>
+          <p class="winner-line">
+            Winner: <strong>{{ res.winnerUsername }}</strong>
+            <span class="tag">{{ res.status === 'forfeit' ? 'Forfeit' : 'Completed' }}</span>
+          </p>
+          <p class="duration-line">Duration: {{ res.durationSeconds }}s</p>
+          <div class="game-over-actions">
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="hasVotedRematch() || gs.players.length < 2"
+              (click)="voteRematch()"
+            >
+              {{
+                hasVotedRematch()
+                  ? 'Voted Rematch (' + gs.rematchVotes.length + '/' + gs.players.length + ')'
+                  : 'Rematch (' + gs.rematchVotes.length + '/' + gs.players.length + ')'
+              }}
+            </button>
+            <button type="button" (click)="leaveRoom()">Return Home</button>
+          </div>
+        </section>
+      } @else {
+        <section class="hand-dock" aria-label="Your hand">
+          <div
+            class="turn-bar"
+            [class.my-turn]="isMyTurn()"
+            [class.hit-shake]="hitTargetUserId() === gs.myUserId"
+            aria-live="polite"
+          >
+            <span class="turn-status">
+              {{
+                canPassTurn()
+                  ? 'Play drawn card or Pass'
+                  : isMyTurn()
+                    ? 'Your Turn'
+                    : 'Waiting for ' + currentTurnUsername()
+              }}
+            </span>
+            <div class="turn-meta">
+              @if (canPassTurn()) {
+                <button type="button" (click)="passTurn()">Pass Turn</button>
+              }
+              <button
+                type="button"
+                class="btn-primary"
+                [class.uno-alert]="canDeclareUno()"
+                [disabled]="!canDeclareUno()"
+                (click)="declareUno()"
+              >
+                UNO!
+              </button>
+              @if (vulnerableOpponent(); as target) {
+                <button type="button" class="btn-danger" (click)="catchUno(target.userId)">
+                  Catch UNO ({{ target.username }})
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="hand-row">
+            @for (card of gs.myHand; track card.id) {
+              <button
+                type="button"
+                class="uno-card card-{{ card.color }} hand-card"
+                [class.playable]="isCardPlayable(card)"
+                [class.new-card]="isNewCard(card.id)"
+                [class.dealing]="dealingCards()"
+                [style.--deal-idx]="$index"
+                [disabled]="!isCardPlayable(card)"
+                (click)="onCardClick(card)"
+                [attr.aria-label]="card.color + ' ' + formatCardValue(card.value)"
+              >
+                @if (isNewCard(card.id)) {
+                  <span class="new-badge">NEW</span>
+                }
+                <span class="card-value">{{ formatCardValue(card.value) }}</span>
+              </button>
+            }
+          </div>
+        </section>
+      }
+
+      @if (pendingWildCardId()) {
+        <div class="modal-backdrop">
+          <div
+            class="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="wild-modal-title"
+          >
+            <h3 id="wild-modal-title">Choose Wild Color</h3>
+            <div class="wild-options">
+              @for (color of wildColors; track color) {
+                <button
+                  type="button"
+                  class="color-pick-btn badge-{{ color }}"
+                  (click)="chooseWildColor(color)"
+                >
+                  {{ color }}
+                </button>
+              }
+            </div>
+            <button type="button" (click)="cancelWildColor()">Cancel</button>
+          </div>
+        </div>
+      }
+
+      @if (showLeaveConfirm()) {
+        <div class="modal-backdrop">
+          <div
+            class="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leave-modal-title"
+          >
+            <h3 id="leave-modal-title">Leave Active Match?</h3>
+            <p class="modal-text">{{ leaveWarningMessage() }}</p>
+            <div class="modal-actions">
+              <button type="button" (click)="cancelLeaveRoom()">Stay in Game</button>
+              <button type="button" class="btn-danger" (click)="confirmLeaveRoom()">
+                Leave &amp; Forfeit
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (!joinError()) {
+    <div class="card-box" aria-live="polite">Loading game...</div>
+  }
+</main>
